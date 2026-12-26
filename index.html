@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Installable offline flashlight app with rear camera LED torch control, full-screen color light modes, SOS, Morse code transmitter, and custom pattern builder." />
+  <meta name="theme-color" content="#0d0f14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>Lumen — Pattern Flashlight &amp; Light Modes</title>
+</head>
+<body>
+  <div id="screenLamp" class="screen-lamp" role="dialog" aria-label="Full-screen light mode" aria-hidden="true">
+    <div id="screenLampHud" class="screen-lamp-hud">
+      <div>
+        <div id="lampStatusLabel" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">Steady · Pure White</div>
+        <div style="font-size:12px;color:#cbd5e1;margin-top:2px;">Tap to hide · Double-tap to exit</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-shrink:0;">
+        <button id="lampPowerBtn" type="button" class="btn compact" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.22);">Turn Off</button>
+        <button id="lampExitBtn" type="button" class="btn compact" style="background:#fff;color:#0f172a;border-color:#fff;">Exit</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12z"/>
+            <line x1="6" y1="6" x2="18" y2="6"/>
+            <line x1="12" y1="12" x2="12" y2="12"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Lumen Flashlight</h1>
+          <p>Rear LED torch &amp; screen light patterns</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="installBtn" type="button" class="btn compact hidden">Install App</button>
+        <div class="segmented" role="tablist" aria-label="Output target">
+          <button type="button" data-output="auto" class="output-tab" role="tab">Auto</button>
+          <button type="button" data-output="torch" class="output-tab" role="tab">LED</button>
+          <button type="button" data-output="screen" class="output-tab" role="tab">Screen</button>
+          <button type="button" data-output="both" class="output-tab" role="tab">Both</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="capabilityNotice" class="banner hidden" role="status">
+      <span id="capabilityText"></span>
+      <button id="dismissNoticeBtn" type="button" class="btn compact">Dismiss</button>
+    </div>
+
+    <div id="safetyBanner" class="banner warning hidden" role="alert">
+      <span id="safetyText">Rapid flashing mode (photosensitivity caution). Confirm before starting.</span>
+      <button id="safetyConfirmBtn" type="button" class="btn primary compact">Allow &amp; Continue</button>
+    </div>
+
+    <main class="workspace-grid">
+      <section class="left-col">
+        <div class="card">
+          <div class="emitter-stage">
+            <div id="emitterBloom" class="emitter-bloom"></div>
+
+            <div class="emitter-top-chips">
+              <span class="chip">
+                <span id="ledDot" class="status-dot"></span>
+                <span id="ledChipText">Standby</span>
+              </span>
+              <span id="timerChip" class="chip mono">READY</span>
+            </div>
+
+            <button id="powerBtn" type="button" class="emitter-lens-ring" aria-pressed="false" aria-label="Toggle flashlight power">
+              <div id="emitterGlass" class="emitter-glass">
+                <div id="emitterLedDie" class="emitter-led-die"></div>
+                <div class="emitter-fresnel"></div>
+                <div class="emitter-fresnel-inner"></div>
+                <div id="emitterIconWrap" class="emitter-icon-wrap">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2v10"/>
+                    <path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>
+                  </svg>
+                  <span id="powerBtnLabel">Off</span>
+                </div>
+              </div>
+            </button>
+
+            <div class="emitter-meta">
+              <div id="activePatternReadout" class="emitter-title">Steady Beam</div>
+              <div id="activeModeReadout" class="emitter-sub">White 6500K · 85% output</div>
+            </div>
+          </div>
+
+          <div class="action-strip">
+            <button id="momentaryBtn" type="button" class="action-btn" title="Hold to flash (M)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+              </svg>
+              <span>Hold Flash</span>
+            </button>
+            <button id="fullscreenBtn" type="button" class="action-btn" title="Open full-screen lamp (F)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>
+                <line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+              </svg>
+              <span>Screen Lamp</span>
+            </button>
+            <button id="sosQuickBtn" type="button" class="action-btn" title="Toggle SOS signal">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--danger);">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <path d="M12 8v4"/><path d="M12 16h.01"/>
+              </svg>
+              <span>Quick SOS</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card card-pad">
+          <div class="control-group">
+            <div class="control-row">
+              <label for="brightnessSlider">Brightness (Screen &amp; Beam)</label>
+              <span id="brightnessVal" class="mono muted">85%</span>
+            </div>
+            <input id="brightnessSlider" type="range" min="5" max="100" value="85" class="lumen-slider" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-row">
+              <label id="speedLabel" for="speedSlider">Pattern Speed</label>
+              <span id="speedVal" class="mono muted">Steady</span>
+            </div>
+            <input id="speedSlider" type="range" min="0.5" max="12" step="0.5" value="2.5" class="lumen-slider" />
+            <div id="speedHint" class="muted">Continuous beam output. Select Strobe, Beacon, Pulse, or Morse to tune speed.</div>
+          </div>
+        </div>
+
+        <div class="card card-pad" style="gap:8px;">
+          <div class="control-row">
+            <span style="font-weight:600;font-size:12px;">Signal Output Timeline</span>
+            <span id="waveBadge" class="mono muted">0% · IDLE</span>
+          </div>
+          <canvas id="waveCanvas" class="wave-canvas"></canvas>
+        </div>
+      </section>
+
+      <section class="card">
+        <nav class="deck-nav" role="tablist" aria-label="Flashlight controls">
+          <button type="button" data-tab="patterns" class="deck-tab" role="tab">Patterns</button>
+          <button type="button" data-tab="modes" class="deck-tab" role="tab">Light Modes</button>
+          <button type="button" data-tab="morse" class="deck-tab" role="tab">Morse Text</button>
+          <button type="button" data-tab="custom" class="deck-tab" role="tab">Custom Beat</button>
+          <button type="button" data-tab="settings" class="deck-tab" role="tab">Timer &amp; Audio</button>
+        </nav>
+
+        <div id="tab-patterns" class="deck-panel">
+          <div class="panel-header">
+            <h2>Signal Patterns</h2>
+            <span class="muted">Keys 0–9</span>
+          </div>
+          <div id="patternGrid" class="pattern-grid"></div>
+        </div>
+
+        <div id="tab-modes" class="deck-panel hidden">
+          <div class="panel-header">
+            <h2>Light Modes &amp; Color</h2>
+            <span class="muted">Screen Lamp &amp; Preview</span>
+          </div>
+          <div id="modeGrid" class="mode-grid"></div>
+          <hr class="divider" />
+          <div class="control-group">
+            <div class="control-row">
+              <label for="kelvinSlider">White Temperature</label>
+              <span id="kelvinVal" class="mono muted">6500K · Daylight</span>
+            </div>
+            <input id="kelvinSlider" type="range" min="2000" max="6500" step="100" value="6500" class="lumen-slider kelvin-slider" />
+            <div class="control-row muted">
+              <span>2000K Warm</span><span>4200K Neutral</span><span>6500K Cool</span>
+            </div>
+          </div>
+          <hr class="divider" />
+          <div class="setting-row">
+            <div>
+              <div style="font-size:12px;font-weight:600;">Custom Tint</div>
+              <div class="muted">Pick any color for ambient glow or signaling</div>
+            </div>
+            <label class="color-picker-wrap mono" style="font-size:12px;">
+              <input id="customColorInput" type="color" value="#ff7a33" />
+              <span id="customHexLabel">#FF7A33</span>
+            </label>
+          </div>
+          <p class="muted" style="margin:0;">Phone camera LEDs emit fixed white light; color modes drive the full-screen diffuser lamp and live preview.</p>
+        </div>
+
+        <div id="tab-morse" class="deck-panel hidden">
+          <div class="panel-header">
+            <div>
+              <h2>Morse Code Transmitter</h2>
+              <div class="muted">Convert text into precise optical dots and dashes</div>
+            </div>
+            <button id="morseTransmitBtn" type="button" class="btn primary">Transmit</button>
+          </div>
+          <div class="input-row">
+            <input id="morseInput" type="text" maxlength="32" value="HELP" placeholder="Type message (e.g. SOS, HELLO)" class="text-input mono" style="text-transform:uppercase;letter-spacing:0.08em;" />
+            <button id="morseClearBtn" type="button" class="btn">Clear</button>
+          </div>
+          <div class="chip-row">
+            <button type="button" data-morse-preset="SOS" class="btn compact mono morse-preset">SOS</button>
+            <button type="button" data-morse-preset="HELP" class="btn compact mono morse-preset">HELP</button>
+            <button type="button" data-morse-preset="OK" class="btn compact mono morse-preset">OK</button>
+            <button type="button" data-morse-preset="WATER" class="btn compact mono morse-preset">WATER</button>
+            <button type="button" data-morse-preset="HELLO" class="btn compact mono morse-preset">HELLO</button>
+          </div>
+          <div class="control-group">
+            <div class="control-row">
+              <label for="morseWpmSlider">Transmit Speed</label>
+              <span id="morseWpmVal" class="mono muted">10 WPM (120ms dot)</span>
+            </div>
+            <input id="morseWpmSlider" type="range" min="4" max="22" step="1" value="10" class="lumen-slider" />
+          </div>
+          <div class="control-group">
+            <div class="control-row">
+              <span style="font-weight:600;font-size:12px;">Encoded Signal Ribbon</span>
+              <span id="morseActiveReadout" class="mono muted">Ready</span>
+            </div>
+            <div id="morseRibbon" class="morse-ribbon"></div>
+          </div>
+        </div>
+
+        <div id="tab-custom" class="deck-panel hidden">
+          <div class="panel-header">
+            <div>
+              <h2>Custom 16-Step Sequencer</h2>
+              <div class="muted">Tap pads to design a repeating flash rhythm</div>
+            </div>
+            <button id="customPlayBtn" type="button" class="btn primary">Run Pattern</button>
+          </div>
+          <div id="seqGrid" class="seq-grid"></div>
+          <div class="control-group">
+            <div class="control-row">
+              <label for="stepMsSlider">Step Duration</label>
+              <span id="stepMsVal" class="mono muted">140 ms / step</span>
+            </div>
+            <input id="stepMsSlider" type="range" min="60" max="450" step="10" value="140" class="lumen-slider" />
+          </div>
+          <hr class="divider" />
+          <div class="panel-header">
+            <div class="chip-row">
+              <button type="button" data-seq-preset="double" class="btn compact seq-preset">Double Tap</button>
+              <button type="button" data-seq-preset="ramp" class="btn compact seq-preset">Accelerate</button>
+              <button type="button" data-seq-preset="beacon3" class="btn compact seq-preset">Triple Burst</button>
+              <button type="button" id="seqClearBtn" class="btn compact">Clear</button>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input id="savePatternName" type="text" maxlength="16" placeholder="Preset name" class="text-input" style="width:120px;padding:5px 9px;font-size:12px;" />
+              <button id="savePatternBtn" type="button" class="btn compact">Save</button>
+            </div>
+          </div>
+          <div id="savedPatternsWrap" class="hidden control-group">
+            <span class="muted">Saved Custom Presets</span>
+            <div id="savedPatternsList" class="chip-row"></div>
+          </div>
+        </div>
+
+        <div id="tab-settings" class="deck-panel hidden">
+          <div class="panel-header">
+            <h2>Timer, Audio &amp; Phone Hardware</h2>
+          </div>
+
+          <div class="setting-box">
+            <div class="control-row">
+              <span style="font-weight:600;font-size:12px;">Auto-Off Sleep Timer</span>
+              <span id="timerStatusText" class="mono muted">Disabled</span>
+            </div>
+            <div class="chip-row">
+              <button type="button" data-timer="0" class="btn compact timer-btn">Off</button>
+              <button type="button" data-timer="1" class="btn compact timer-btn">1 min</button>
+              <button type="button" data-timer="5" class="btn compact timer-btn">5 min</button>
+              <button type="button" data-timer="15" class="btn compact timer-btn">15 min</button>
+              <button type="button" data-timer="30" class="btn compact timer-btn">30 min</button>
+            </div>
+          </div>
+
+          <div class="setting-box setting-row">
+            <div>
+              <div style="font-weight:600;font-size:12px;">Audio Signal Tone</div>
+              <div class="muted">Soft chime synced with Morse, SOS, and custom patterns</div>
+            </div>
+            <button id="audioToggleBtn" type="button" aria-pressed="false" class="btn compact">Off</button>
+          </div>
+
+          <div class="setting-box setting-row">
+            <div>
+              <div style="font-weight:600;font-size:12px;">Keep Screen Awake</div>
+              <div class="muted">Uses Screen Wake Lock while light is active</div>
+            </div>
+            <button id="wakeLockToggleBtn" type="button" aria-pressed="true" class="btn compact primary">On</button>
+          </div>
+
+          <div class="setting-box">
+            <div style="font-weight:600;font-size:12px;">Browser &amp; Phone Compatibility</div>
+            <ul class="compat-list">
+              <li><span>Rear Camera LED Torch API</span><span id="compatTorch" class="mono">Checking…</span></li>
+              <li><span>Screen Wake Lock API</span><span id="compatWake" class="mono">Checking…</span></li>
+              <li><span>Web Audio Signal Synth</span><span id="compatAudio" class="mono">Checking…</span></li>
+            </ul>
+            <p class="muted" style="margin:0;">On Android Chrome over HTTPS, choose <strong>Auto</strong> or <strong>LED</strong> to drive your real rear camera flash. On iOS Safari and desktop browsers, Screen Lamp runs every pattern and color mode automatically.</p>
+          </div>
+
+          <div class="kbd-list">
+            <span><kbd>Space</kbd> Power</span>
+            <span><kbd>M</kbd> Hold Flash</span>
+            <span><kbd>F</kbd> Screen Lamp</span>
+            <span><kbd>0–9</kbd> Pattern</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
