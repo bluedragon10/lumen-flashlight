@@ -4,10 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="Installable offline flashlight app with rear camera LED torch control, full-screen color light modes, SOS, Morse code transmitter, and custom pattern builder." />
-  <meta name="theme-color" content="#0d0f14" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0f14" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f3f6" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Lumen" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" href="./icon-192.png" sizes="192x192" type="image/png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./styles.css" />
   <title>Lumen — Pattern Flashlight &amp; Light Modes</title>
@@ -15,14 +20,18 @@
 <body>
   <div id="screenLamp" class="screen-lamp" role="dialog" aria-label="Full-screen light mode" aria-hidden="true">
     <div id="screenLampHud" class="screen-lamp-hud">
-      <div>
-        <div id="lampStatusLabel" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">Steady · Pure White</div>
-        <div style="font-size:12px;color:#cbd5e1;margin-top:2px;">Tap to hide · Double-tap to exit</div>
+      <div class="lamp-hud-top">
+        <div>
+          <div id="lampStatusLabel" class="lamp-status-label">Steady · Pure White</div>
+          <div class="lamp-hint">Tap to hide · Double-tap to exit</div>
+        </div>
+        <div class="lamp-hud-actions">
+          <button id="lampPatternBtn" type="button" class="lamp-btn">Pattern</button>
+          <button id="lampPowerBtn" type="button" class="lamp-btn">Turn Off</button>
+          <button id="lampExitBtn" type="button" class="lamp-btn lamp-btn-solid">Exit</button>
+        </div>
       </div>
-      <div style="display:flex;gap:8px;flex-shrink:0;">
-        <button id="lampPowerBtn" type="button" class="btn compact" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.22);">Turn Off</button>
-        <button id="lampExitBtn" type="button" class="btn compact" style="background:#fff;color:#0f172a;border-color:#fff;">Exit</button>
-      </div>
+      <div id="lampSwatches" class="lamp-swatches" aria-label="Quick light colors"></div>
     </div>
   </div>
 
@@ -258,7 +267,7 @@
               <button type="button" id="seqClearBtn" class="btn compact">Clear</button>
             </div>
             <div style="display:flex;gap:6px;align-items:center;">
-              <input id="savePatternName" type="text" maxlength="16" placeholder="Preset name" class="text-input" style="width:120px;padding:5px 9px;font-size:12px;" />
+              <input id="savePatternName" type="text" maxlength="16" placeholder="Preset name" class="text-input" style="width:136px;padding:6px 10px;" />
               <button id="savePatternBtn" type="button" class="btn compact">Save</button>
             </div>
           </div>
@@ -310,7 +319,15 @@
               <li><span>Screen Wake Lock API</span><span id="compatWake" class="mono">Checking…</span></li>
               <li><span>Web Audio Signal Synth</span><span id="compatAudio" class="mono">Checking…</span></li>
             </ul>
-            <p class="muted" style="margin:0;">On Android Chrome over HTTPS, choose <strong>Auto</strong> or <strong>LED</strong> to drive your real rear camera flash. On iOS Safari and desktop browsers, Screen Lamp runs every pattern and color mode automatically.</p>
+            <p class="muted" style="margin:0;">On Android Chrome over HTTPS, choose <strong>Auto</strong> or <strong>LED</strong> to drive your real rear camera flash. On iPhone Safari, Apple blocks web apps from controlling the rear LED flash — Screen Lamp runs all patterns and color modes automatically.</p>
+          </div>
+
+          <div id="iosTipBox" class="setting-box">
+            <div style="font-weight:600;font-size:12px;">iPhone Tips</div>
+            <ul class="compat-list" style="gap:8px;">
+              <li style="display:block;"><strong>Install offline:</strong> In Safari, tap <strong>Share → Add to Home Screen</strong> for a full-screen Lumen icon with offline support.</li>
+              <li style="display:block;"><strong>Max brightness:</strong> Turn up iPhone display brightness in Control Center when using Screen Lamp (Safari cannot override hardware screen brightness).</li>
+            </ul>
           </div>
 
           <div class="kbd-list">

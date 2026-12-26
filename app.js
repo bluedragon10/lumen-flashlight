@@ -87,11 +87,16 @@
     } catch { /* ignore */ }
   }
 
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
   const saved = loadSaved();
   const state = {
     isOn: false,
     isMomentary: false,
-    outputMode: saved.outputMode || 'auto',
+    outputMode: isIOS && (!saved.outputMode || saved.outputMode === 'auto')
+      ? 'screen'
+      : (saved.outputMode || 'auto'),
     pattern: 'steady',
     lightMode: saved.lightMode || 'white',
     customHex: saved.customHex || '#ff7a33',
@@ -118,7 +123,7 @@
 
   let mediaStream = null;
   let videoTrack = null;
-  let torchSupported = null;
+  let torchSupported = isIOS ? false : null;
   let torchBusy = false;
   let desiredLedOn = false;
   let appliedLedOn = false;
@@ -144,8 +149,10 @@
     screenLamp: $('screenLamp'),
     screenLampHud: $('screenLampHud'),
     lampStatusLabel: $('lampStatusLabel'),
+    lampPatternBtn: $('lampPatternBtn'),
     lampPowerBtn: $('lampPowerBtn'),
     lampExitBtn: $('lampExitBtn'),
+    lampSwatches: $('lampSwatches'),
     capabilityNotice: $('capabilityNotice'),
     capabilityText: $('capabilityText'),
     dismissNoticeBtn: $('dismissNoticeBtn'),
@@ -391,11 +398,20 @@
   }
 
   function wantsHardwareTorch() {
+    if (isIOS && state.outputMode === 'auto') return false;
     return state.outputMode === 'torch' || state.outputMode === 'both' || state.outputMode === 'auto';
   }
 
   async function acquireTorchStream() {
     if (videoTrack) return true;
+    if (isIOS) {
+      torchSupported = false;
+      updateCompatLabels();
+      if (state.outputMode === 'torch' || state.outputMode === 'both') {
+        showNotice('iPhone Safari does not allow web apps to access the rear camera LED flash. Screen Lamp works with every color and pattern — turn up display brightness for max output.');
+      }
+      return false;
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       torchSupported = false;
       updateCompatLabels();
@@ -476,7 +492,16 @@
   }
 
   function ensureAudio() {
-    if (audioCtx) return true;
+    // Allow playback tone even with iPhone Silent switch flipped (iOS 17+)
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch {}
+    if (audioCtx) {
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return true;
+    }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     try {
@@ -489,6 +514,7 @@
       audioOsc.connect(audioGain);
       audioGain.connect(audioCtx.destination);
       audioOsc.start();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
       return true;
     } catch { return false; }
   }
@@ -572,7 +598,10 @@
     state.outputMode = mode;
     noticeDismissed = false;
     els.capabilityNotice.classList.add('hidden');
-    if (mode === 'screen') releaseTorchStream();
+    if (isIOS && (mode === 'torch' || mode === 'both')) {
+      showNotice('iPhone Safari blocks web apps from controlling the rear LED flash. Using Screen Lamp for full-screen color & patterns instead.');
+    }
+    if (mode === 'screen' || isIOS) releaseTorchStream();
     else if (state.isOn) acquireTorchStream();
     persistState();
     renderOutputTabs();
@@ -976,14 +1005,42 @@
 
   function updateCompatLabels() {
     const hasMedia = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-    els.compatTorch.textContent = torchSupported === true ? 'Available' : (torchSupported === false ? 'Fallback (Screen)' : (hasMedia ? 'Tap LED to test' : 'Not supported'));
+    if (isIOS) {
+      els.compatTorch.textContent = 'iOS uses Screen Lamp';
+    } else {
+      els.compatTorch.textContent = torchSupported === true ? 'Available' : (torchSupported === false ? 'Fallback (Screen)' : (hasMedia ? 'Tap LED to test' : 'Not supported'));
+    }
     els.compatWake.textContent = 'wakeLock' in navigator ? 'Available' : 'Not supported';
     els.compatAudio.textContent = (window.AudioContext || window.webkitAudioContext) ? 'Available' : 'Not supported';
+  }
+
+  const LAMP_QUICK_MODES = ['white', 'warm', 'red', 'amber', 'blue', 'green'];
+  const LAMP_QUICK_PATTERNS = ['steady', 'pulse', 'candle', 'beacon', 'sos', 'heartbeat'];
+
+  function renderLampSwatches() {
+    if (!els.lampSwatches) return;
+    els.lampSwatches.innerHTML = LAMP_QUICK_MODES.map((id) => {
+      const m = LIGHT_MODES.find((x) => x.id === id);
+      if (!m) return '';
+      const active = state.lightMode === id;
+      return `<button type="button" data-lamp-mode="${id}" class="lamp-swatch ${active ? 'active' : ''}" style="background:${m.hex}" aria-label="${m.name}"></button>`;
+    }).join('');
+    els.lampSwatches.querySelectorAll('.lamp-swatch').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.lightMode = btn.dataset.lampMode;
+        persistState();
+        renderModeCards();
+        renderLampSwatches();
+        renderReadouts();
+      });
+    });
   }
 
   function openScreenLamp() {
     state.fullscreenOpen = true;
     state.hudVisible = true;
+    renderLampSwatches();
     els.screenLamp.classList.add('active');
     els.screenLamp.setAttribute('aria-hidden', 'false');
     els.screenLampHud.classList.remove('hidden-hud');
@@ -1000,20 +1057,27 @@
 
   let lastLampTap = 0;
   els.screenLamp.addEventListener('click', (e) => {
-    if (e.target.closest('button')) return;
+    if (e.target.closest('#screenLampHud')) return;
     const now = Date.now();
-    if (now - lastLampTap < 280) { closeScreenLamp(); lastLampTap = 0; return; }
+    if (now - lastLampTap < 300) { closeScreenLamp(); lastLampTap = 0; return; }
     lastLampTap = now;
     state.hudVisible = !state.hudVisible;
     els.screenLampHud.classList.toggle('hidden-hud', !state.hudVisible);
   });
 
-  els.lampExitBtn.addEventListener('click', closeScreenLamp);
-  els.lampPowerBtn.addEventListener('click', () => setPower(!state.isOn));
+  els.lampPatternBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const idx = LAMP_QUICK_PATTERNS.indexOf(state.pattern);
+    const next = LAMP_QUICK_PATTERNS[(idx + 1) % LAMP_QUICK_PATTERNS.length];
+    selectPattern(next);
+  });
+  els.lampExitBtn.addEventListener('click', (e) => { e.stopPropagation(); closeScreenLamp(); });
+  els.lampPowerBtn.addEventListener('click', (e) => { e.stopPropagation(); setPower(!state.isOn); });
   els.powerBtn.addEventListener('click', () => setPower(!state.isOn));
 
   const startMomentary = (e) => {
-    e.preventDefault();
+    if (e && e.cancelable) e.preventDefault();
+    if (state.isMomentary) return;
     state.isMomentary = true;
     if (wantsHardwareTorch() && state.outputMode !== 'screen') acquireTorchStream();
     if (state.audioEnabled) ensureAudio();
@@ -1026,8 +1090,11 @@
     if (!state.isOn && !state.fullscreenOpen) { syncHardwareTorch(false); releaseTorchStream(); }
   };
   els.momentaryBtn.addEventListener('pointerdown', startMomentary);
+  els.momentaryBtn.addEventListener('touchstart', startMomentary, { passive: false });
   window.addEventListener('pointerup', endMomentary);
   window.addEventListener('pointercancel', endMomentary);
+  window.addEventListener('touchend', endMomentary);
+  window.addEventListener('touchcancel', endMomentary);
 
   els.fullscreenBtn.addEventListener('click', openScreenLamp);
   els.sosQuickBtn.addEventListener('click', () => {
@@ -1185,10 +1252,24 @@
   });
   window.addEventListener('keyup', (e) => { if (e.key === 'm' || e.key === 'M') endMomentary(); });
   window.addEventListener('resize', drawWaveform);
-  window.addEventListener('beforeunload', () => { if (rafId) cancelAnimationFrame(rafId); releaseTorchStream(); });
+  const cleanupSession = () => {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    syncAudio(false);
+    releaseTorchStream();
+  };
+  window.addEventListener('beforeunload', cleanupSession);
+  window.addEventListener('pagehide', cleanupSession);
+  window.addEventListener('pageshow', () => {
+    if (!rafId) rafId = requestAnimationFrame(tick);
+  });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state.isOn) syncHardwareTorch(false);
-    else if (!document.hidden) syncWakeLock();
+    if (document.hidden && state.isOn) {
+      syncHardwareTorch(false);
+      syncAudio(false);
+    } else if (!document.hidden) {
+      if (!rafId) rafId = requestAnimationFrame(tick);
+      syncWakeLock();
+    }
   });
 
   // PWA install prompt & offline Service Worker

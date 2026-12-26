@@ -1,18 +1,32 @@
 {
+  "id": "./",
   "name": "Lumen Flashlight",
   "short_name": "Lumen",
-  "description": "Pattern flashlight and full-screen color light modes with hardware LED torch support, SOS, custom Morse transmitter, and 16-step sequencer.",
+  "description": "Pattern flashlight and full-screen color light modes with rear LED torch support, SOS, Morse code transmitter, and custom 16-step sequencer.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0d0f14",
   "theme_color": "#0d0f14",
   "icons": [
     {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
       "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
