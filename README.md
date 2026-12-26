@@ -14,3 +14,7 @@ An installable, offline-ready pattern flashlight and full-screen color light mod
 ## Device Notes
 - **Android Chrome (HTTPS):** Supports real rear camera LED torch control in `Auto`, `LED`, or `Both` mode.
 - **iOS Safari & Desktop:** Automatically falls back to the full-screen diffuser lamp and optical emitter preview for all patterns and color modes.
+
+## Native iOS App (Real Rear LED Torch on iPhone)
+If you want to control your iPhone's physical rear camera LED flash with smooth variable brightness (`5%–100%`), open [`ios/LumenFlashlight.xcodeproj`](ios/LumenFlashlight.xcodeproj) in Xcode and follow [`ios/README.md`](ios/README.md).
+
